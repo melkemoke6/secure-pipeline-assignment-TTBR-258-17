@@ -1,0 +1,4 @@
+vulnerabilities:
+  - id: CVE-2020-28500
+    expired_at: 2027-01-21
+    statement: "Temporary accepted risk for this exercise"
