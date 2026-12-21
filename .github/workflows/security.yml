@@ -18,3 +18,74 @@ jobs:
       - uses: gitleaks/gitleaks-action@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  semgrep:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v4
+      - run: semgrep scan --config p/security-audit --error --exclude .github --exclude terraform --exclude Dockerfile
+
+  sca-hard-gate:
+    name: Trivy Hard Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@v0.36.0
+        env:
+          TRIVY_IGNOREFILE: .trivyignore.yaml
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: CRITICAL,HIGH
+          exit-code: '1'
+          ignore-unfixed: true
+
+  sca-soft-gate:
+    name: Trivy Soft Gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: MEDIUM,LOW
+          exit-code: '0'
+          format: table
+          output: trivy-soft.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trivy-soft-report
+          path: trivy-soft.txt
+
+  checkov:
+    name: Checkov IaC Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: terraform/
+          soft_fail: false
+
+  build:
+    name: Build
+    needs: [gitleaks, semgrep, sca-hard-gate, checkov]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t myapp:latest .
+
+  dast-scan:
+    name: ZAP DAST Scan
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: zaproxy/action-baseline@v0.15.0
+        with:
+          target: 'https://example.com'
+          fail_action: false
+          allow_issue_writing: false
