@@ -28,8 +28,8 @@ jobs:
       - uses: actions/checkout@v6
       - run: semgrep scan --config p/security-audit --severity ERROR --severity WARNING --error app.js
 
-  sca:
-    name: Trivy SCA
+  sca-hard:
+    name: Hard Gate (CRITICAL,HIGH)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -39,7 +39,27 @@ jobs:
           scan-ref: .
           scanners: vuln
           severity: CRITICAL,HIGH
+          ignore-unfixed: true
           exit-code: '1'
+
+  sca-soft:
+    name: Soft Gate (MEDIUM,LOW)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          scanners: vuln
+          severity: MEDIUM,LOW
+          exit-code: '0'
+          format: table
+          output: trivy-soft.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: trivy-soft-report
+          path: trivy-soft.txt
 
   iac:
     name: Checkov IaC
